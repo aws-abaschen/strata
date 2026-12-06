@@ -43,13 +43,13 @@ backend/   Go: Lambdas (cmd/api, cmd/tracker), CLI (cmd/strata), internal packag
 infra/     AWS CDK (TypeScript): stack "Strata", plus "StrataSiteCert" and "StrataSite" for the public site
 web/       React + Vite + TypeScript web console
 site/      public showcase site (plain HTML/CSS, no build step), https://strata.baschen.is
-tools/figures/  build scripts for the site's interactive figures (`node tools/figures/four-eyes/build.mjs` writes site/figures/)
 scripts/   helper scripts
 ```
 
 The showcase site describes only what the build status in the PR/FAQ marks as done or
 partial; everything else is labelled roadmap. Update it when a feature lands.
-`just site-deploy` (Windows: `just win::site-deploy`) publishes it; preview with
+Merging to `main` deploys it (workflow `site.yml`, OIDC role from `just ci-role`);
+`just site-deploy` (Windows: `just win::site-deploy`) still works from a laptop. Preview with
 `python -m http.server 8790 -d site`.
 
 ## Develop
