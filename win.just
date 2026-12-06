@@ -61,6 +61,10 @@ dr-drill:
 site-deploy:
     cd infra && pnpm exec cdk deploy StrataSiteCert StrataSite --require-approval never
 
+# GitHub Actions role that deploys the site from main (admin profile, once)
+ci-role:
+    cd infra && pnpm exec cdk deploy StrataCiRole --require-approval broadening
+
 # Print the stack outputs
 outputs:
     aws cloudformation describe-stacks --stack-name Strata --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output table

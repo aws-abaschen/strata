@@ -1,4 +1,5 @@
 import { App, Tags } from 'aws-cdk-lib'
+import { CiRoleStack } from '../lib/ci-role-stack.js'
 import { SiteCertStack, SiteStack } from '../lib/site-stack.js'
 import { type PrimaryRefs, StandbyBaseStack } from '../lib/standby-base-stack.js'
 import { type ApiDomain, StrataStack, type StandbyStores } from '../lib/strata-stack.js'
@@ -57,6 +58,10 @@ if (dr) {
 const zone = { domainName: 'strata.baschen.is', hostedZoneId: 'Z04336205ZJCG928RTW7', zoneName: 'baschen.is' }
 const cert = new SiteCertStack(app, 'StrataSiteCert', { env: { account, region: 'us-east-1' }, crossRegionReferences: true, zone })
 new SiteStack(app, 'StrataSite', { env: { account, region: 'eu-west-1' }, crossRegionReferences: true, zone, certificate: cert.certificate })
+
+// GitHub Actions deploys the site on main (.github/workflows/site.yml). Deploy this role
+// from a laptop with an admin profile: just ci-role.
+new CiRoleStack(app, 'StrataCiRole', { env: { account, region: 'eu-west-1' }, stacks: ['StrataSite', 'StrataSiteCert'] })
 
 Tags.of(app).add('project', 'strata')
 Tags.of(app).add('repo', 'aws-abaschen/strata')

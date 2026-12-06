@@ -1,0 +1,61 @@
+name: site
+
+# Deploys the public site (StrataSiteCert, StrataSite) to strata.baschen.is when main
+# changes. AWS credentials come from GitHub OIDC (scripts/ci-aws-login.sh) and the role
+# github-actions-strata (stack StrataCiRole), which trusts only jobs in the `aws`
+# environment of this repo. That environment allows deployments from main only.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - infra/**
+      - scripts/ci-aws-login.sh
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a CloudFormation update half way.
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: eu-west-1
+      AWS_DEFAULT_REGION: eu-west-1
+      ROLE_ARN: arn:aws:iam::067751999967:role/github-actions-strata
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: pnpm (via corepack, version from package.json)
+        run: corepack enable && pnpm --version
+      - run: pnpm install --frozen-lockfile
+      # The CDK app synthesizes every stack, so the Lambda and web assets must exist.
+      - name: Build Lambdas and web
+        run: |
+          cd backend
+          for c in api tracker ledger sweeper anchor; do
+            GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -trimpath -ldflags="-s -w" -o dist/$c/bootstrap ./cmd/$c
+          done
+          cd .. && pnpm --filter @strata/web build
+      - name: AWS credentials (OIDC)
+        run: ./scripts/ci-aws-login.sh
+      - name: Deploy the site
+        working-directory: infra
+        run: pnpm exec cdk deploy StrataSiteCert StrataSite --require-approval never
